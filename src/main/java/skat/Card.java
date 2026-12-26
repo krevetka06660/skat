@@ -50,7 +50,7 @@ public class Card {
         }
         String text = code.trim().toUpperCase();
         if (text.length() < 2) {
-            throw new IllegalArgumentException("Нехороший код карты: " + code);
+            throw new IllegalArgumentException("Неверный код карты: " + code);
         }
         return new Card(text.substring(0, 1), text.substring(1));
     }

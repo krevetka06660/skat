@@ -1,8 +1,10 @@
 package skat;
 
+import java.io.Console;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Random;
 import java.util.Scanner;
 
@@ -65,7 +67,7 @@ public class Game {
         deal();
         int winner = bidding();
         if (winner < 0) {
-            log("Все пасуют - игры нет.");
+            log("Все пасуют, игры нет.");
             return null;
         }
         declarer = winner;
@@ -107,11 +109,11 @@ public class Game {
                 if (value == 0) {
                     passed[seat] = true;
                     passes++;
-                    log(players[seat].name + " пасует");
+                    log(action(players[seat], "пасуете", "пасует"));
                 } else {
                     currentBid = value;
                     highest = seat;
-                    log(players[seat].name + " ставит " + value);
+                    log(action(players[seat], "ставите", "ставит") + " " + value);
                 }
             }
             seat = (seat + 1) % PLAYERS;
@@ -129,12 +131,12 @@ public class Game {
             }
             int value = askBid(solo, currentBid);
             if (value == 0) {
-                log(players[solo].name + " пасует");
+                log(action(players[solo], "пасуете", "пасует"));
                 return -1;
             }
             currentBid = value;
             highest = solo;
-            log(players[solo].name + " ставит " + value);
+            log(action(players[solo], "ставите", "ставит") + " " + value);
         }
 
         bid = currentBid;
@@ -149,9 +151,9 @@ public class Game {
         while (true) {
             log("Ваши карты: " + player.hand);
             System.out.print("Ставка (больше " + currentBid + ", минимум " + MIN_BID
-                    + ") или 'пас': ");
+                    + ") или 'пас' (можно 'pas' или '0'): ");
             String line = readLine();
-            if (line.equalsIgnoreCase("пас") || line.equalsIgnoreCase("pass") || line.equals("0")) {
+            if (isPass(line)) {
                 return 0;
             }
             try {
@@ -159,11 +161,19 @@ public class Game {
                 if (value >= MIN_BID && value > currentBid) {
                     return value;
                 }
-                log("Нужно число не меньше " + MIN_BID + " и больше " + currentBid);
+                log("Число должно быть не меньше " + MIN_BID + " и больше " + currentBid + ".");
             } catch (NumberFormatException exception) {
-                log("Введите число или 'пас'.");
+                log("Введите число, 'пас' (или 'pas', '0').");
             }
         }
+    }
+
+    private static boolean isPass(String line) {
+        return line.equalsIgnoreCase("пас")
+                || line.equalsIgnoreCase("pas")
+                || line.equalsIgnoreCase("pass")
+                || line.equals("0")
+                || line.isEmpty();
     }
 
     private void chooseGame() {
@@ -173,7 +183,7 @@ public class Game {
         } else {
             game = askGame(player);
         }
-        log(player.name + " объявляет игру: " + gameName(game));
+        log(action(player, "объявляете", "объявляет") + " игру: " + gameName(game));
     }
 
     private String askGame(Player player) {
@@ -191,7 +201,7 @@ public class Game {
     private void prepareSkat() {
         Player player = players[declarer];
         player.hand.addAll(skat);
-        log(player.name + " берёт прикуп: " + skat);
+        log(action(player, "берёте", "берёт") + " прикуп: " + skat);
 
         matadors = matadors(new ArrayList<>(player.hand), game);
 
@@ -206,7 +216,7 @@ public class Game {
         }
         skat.clear();
         skat.addAll(discarded);
-        log(player.name + " сносит: " + discarded);
+        log(action(player, "сносите", "сносит") + ": " + discarded);
     }
 
     private List<Card> askDiscard(Player player) {
@@ -232,7 +242,7 @@ public class Game {
                     return result;
                 }
             } catch (IllegalArgumentException exception) {
-                log("Не понял карту: " + exception.getMessage());
+                log("Не удалось разобрать карту: " + exception.getMessage());
             }
         }
     }
@@ -257,7 +267,7 @@ public class Game {
                 }
                 player.hand.remove(card);
                 table.add(card);
-                log(player.name + " ходит " + card);
+                log(action(player, "ходите", "ходит") + " " + card);
                 seat = (seat + 1) % PLAYERS;
             }
 
@@ -267,8 +277,8 @@ public class Game {
                 declarerPoints += points;
                 declarerTricks++;
             }
-            log("Взятка " + (number + 1) + ": " + table + " - забрал "
-                    + players[winner].name + " (очков: " + points + ")");
+            log("Взятка " + (number + 1) + ": " + table + " - "
+                    + action(players[winner], "забрали", "забрал") + " (очков: " + points + ")");
             leader = winner;
         }
     }
@@ -286,16 +296,29 @@ public class Game {
                 }
                 log("Так ходить нельзя.");
             } catch (IllegalArgumentException exception) {
-                log("Не понял карту: " + line);
+                log("Не удалось разобрать карту: " + line);
             }
         }
     }
 
     private String readLine() {
+        System.out.flush();
+        Console console = System.console();
+        if (console != null) {
+            String line = console.readLine();
+            if (line == null) {
+                throw new NoSuchElementException("Ввод закрыт");
+            }
+            return line.trim();
+        }
         if (in == null) {
-            in = new Scanner(System.in);
+            in = new Scanner(System.in, "UTF-8");
         }
         return in.nextLine().trim();
+    }
+
+    private static String action(Player player, String human, String bot) {
+        return player.bot ? player.name + " " + bot : "Вы " + human;
     }
 
     private void log(String text) {
@@ -310,14 +333,15 @@ public class Game {
         log("  Достоинства: 7, 8, 9, 10, J - валет, Q - дама, K - король, A - туз.");
         log("  Карта - это масть + достоинство: C7 - семёрка треф, H10 - десятка червей, "
                 + "SA - туз пик, DK - король бубен.");
-        log("  Заказ: C/S/H/D - масть, G - гранд, N - нуль. Ставка - число или 'пас'.");
+        log("  Заказ: C/S/H/D - масть, G - гранд, N - нуль. Ставка - число или 'пас' (можно 'pas' или '0').");
         log("");
     }
 
     private void printResult(Result result) {
         log("");
-        log("Итог: " + players[result.declarer].name
-                + (result.won ? " выиграл" : " проиграл") + ", " + gameName(result.game));
+        log("Итог: " + action(players[result.declarer],
+                result.won ? "выиграли" : "проиграли",
+                result.won ? "выиграл" : "проиграл") + ", " + gameName(result.game));
         log("  ставка " + result.bid + ", штихены " + result.matadors
                 + ", множитель " + result.multiplier + ", стоимость " + result.value);
         if (result.game.equals("N")) {
